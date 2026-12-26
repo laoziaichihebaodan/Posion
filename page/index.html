@@ -1270,7 +1270,12 @@
             var n = Number(el.dataset.n);
             if (drag.visited.has(n)) return;
             drag.visited.add(n);
-            drag.moved = true;
+            // 第一次滑到别的糖：把起点那颗也算上（从已选中的糖开始滑，就把起点取消）。
+            if (!drag.moved) {
+              drag.moved = true;
+              if (drag.deselect) S.selected.delete(drag.start);
+              else setSelected(drag.start, true);
+            }
             if (drag.deselect) {
               if (S.selected.has(n)) S.selected.delete(n);
             } else {
