@@ -4,7 +4,7 @@
 // - 每 10 颗安全糖奖励翻倍：1–10 颗 ×1，11–20 颗 ×2，21–30 颗 ×4，31–40 颗 ×8，41–50 颗 ×16。
 // - 一次最多吃 5 颗（网页上多选后按“吃”）；按顺序结算，中途吃到毒药就停。
 // - 吃到毒药：待结算清零、结算 0；随时可以提前领走（settle）。每人只结算一次。
-// - 奖励按参数定：按“预计能领的人数”从奖池里算（默认），或者发红包的人自己定每颗多少。
+// - 奖励按参数定：按“平均每人预算”算（默认，奖池 ÷ 预算 ≈ 能领到的人数），或者发红包的人自己定每颗多少。
 // - 金额都是整数，单位是最小单位（LDC、🐟 是分；三方积分红包见 hongbao.step）。
 
 export const meta = {
@@ -21,14 +21,14 @@ export const params = [
   {
     key: "mode",
     label: "奖励怎么定",
-    hint: "按预计人数从奖池里算，或者自己定每颗奖励",
+    hint: "按平均每人预算自动算，或者自己定每颗奖励",
     type: "choice",
     default: "auto",
     options: [
       {
         value: "auto",
-        label: "按预计人数算",
-        hint: "按奖池和预计人数，自动算三个难度每颗的奖励",
+        label: "按奖池自动算",
+        hint: "按“平均每人预算”算每颗奖励；奖池 ÷ 预算 ≈ 能领到的人数",
       },
       {
         value: "custom",
@@ -38,12 +38,12 @@ export const params = [
     ],
   },
   {
-    key: "people",
-    label: "预计能领的人数",
-    hint: "按奖池 ÷ 这个人数来定每颗奖励，实际看手气",
-    type: "integer",
+    key: "per",
+    label: "平均每人预算",
+    hint: "奖池 ÷ 这个数 ≈ 能领到的人数，改奖池人数跟着变",
+    type: "money",
     min: 1,
-    max: 100000,
+    max: 100000000,
     default: 100,
     when: { param: "mode", is: ["auto"] },
   },
@@ -99,7 +99,7 @@ const DIFF = { 2: "简单", 3: "普通", 4: "困难" };
 
 /**
  * 每个难度“最优停手”时，每颗基础奖励的期望倍数（2 / 3 / 4 颗毒药）。
- * 按“预计能领的人数”算奖励时用它：基础奖励 = 奖池 ÷ 人数 ÷ 期望倍数。
+ * 按“平均每人预算”算奖励时用它：基础奖励 = 预算 ÷ 期望倍数。
  * 2 毒：在第 25 颗收手，50b × 25.5% = 12.76b；3 毒：第 16 颗，22b × 32.5% = 7.15b；
  * 4 毒：第 14 颗，18b × 27.8% = 5.00b。
  */
@@ -136,22 +136,23 @@ function moneyText(hongbao) {
 }
 
 /**
- * 三个难度每颗的基础奖励（最小单位）：自己定的直接读；按人数的按奖池 ÷ 人数 ÷ 期望倍数，
- * 四舍五入，至少 1 个最小单位。
+ * 三个难度每颗的基础奖励（最小单位）：自己定的直接读；按预算的按“平均每人预算 ÷ 期望倍数”
+ * 算，四舍五入，至少 1 个最小单位。默认预算 100 分（1 LDC）→ 8 / 14 / 20 分。
+ * 奖池（hongbao.total）只决定大约够几个人，不写进基础奖励里。
  */
-function baseOf(params, total) {
+function baseOf(params) {
   if (params.mode === "custom") {
     return [Number(params.b2) || 1, Number(params.b3) || 1, Number(params.b4) || 1];
   }
-  const people = Math.max(1, Number(params.people) || 1);
-  return EV.map((e) => Math.max(1, Math.round(total / people / e)));
+  const per = Math.max(1, Number(params.per) || 100);
+  return EV.map((e) => Math.max(1, Math.round(per / e)));
 }
 
 /** 共用状态：b 三个难度的基础奖励；top 前十名；paid 领到奖励的人数；eaten 大家吃掉的糖。 */
-function normalizeState(raw, params, total) {
+function normalizeState(raw, params) {
   const base = raw && typeof raw === "object" ? raw : {};
   return {
-    b: Array.isArray(base.b) && base.b.length === 3 ? base.b : baseOf(params, total),
+    b: Array.isArray(base.b) && base.b.length === 3 ? base.b : baseOf(params),
     top: Array.isArray(base.top) ? base.top : [],
     paid: Number(base.paid) || 0,
     eaten: Number(base.eaten) || 0,
@@ -266,7 +267,7 @@ export function judge(submission, tools) {
   const { user, player, hongbao } = submission;
   const unit = hongbao.unit ?? "LDC";
   const fmt = (n) => `${tools.money.format(n)} ${unit}`;
-  const state = normalizeState(submission.state, submission.params, hongbao.total);
+  const state = normalizeState(submission.state, submission.params);
   const ps = player.state;
   const cmd = parseCommand(tools.text.normalize(submission.input));
 
@@ -427,7 +428,7 @@ export function judge(submission, tools) {
  */
 export function setup(params, hongbao) {
   const state = {
-    b: baseOf(params, hongbao.total),
+    b: baseOf(params),
     top: [],
     paid: 0,
     eaten: 0,
@@ -436,7 +437,7 @@ export function setup(params, hongbao) {
 }
 
 /**
- * 发红包的人填参数时检查：奖池够不够、人数合不合理。
+ * 发红包的人填参数时检查：奖池够不够、预算合不合理。
  * @param {import("./judge").Params} params
  * @param {import("./judge").Pick<import("./judge").Submission["hongbao"], "title" | "total" | "count" | "minEach" | "unit" | "step" | "points">} hongbao
  * @returns {import("./judge").ParamProblem[]}
@@ -456,24 +457,24 @@ export function check(params, hongbao) {
     }
     return problems;
   }
-  const people = Number(params.people);
-  if (!Number.isInteger(people) || people < 1) {
-    problems.push({ key: "people", message: "预计人数至少 1" });
+  const per = Number(params.per);
+  if (!Number.isSafeInteger(per) || per < 1) {
+    problems.push({ key: "per", message: "平均每人预算至少 1 个最小单位" });
     return problems;
   }
-  const b = baseOf(params, total);
-  const per = Math.max(...b.map((x, i) => x * EV[i]));
-  const enough = Math.floor(total / per);
-  if (enough < people * 0.5)
+  const b = baseOf(params);
+  const perPlayer = Math.max(...b.map((x, i) => x * EV[i]));
+  if (total < perPlayer)
     problems.push({
-      key: "people",
-      message: `奖池不够这么多人：每颗至少 ${fmt(1)}，大约只够 ${enough} 人`,
+      key: "per",
+      message: `奖池还不够一个人的奖励（约 ${fmt(Math.round(perPlayer))}），加大奖池或调低预算`,
     });
   return problems;
 }
 
 /**
  * 发红包的人边填边看的说明：每个难度每颗多少、平均每人约多少、奖池大约够几人。
+ * 奖池一改，hints 和 summary 里的“大约够几人”跟着变（网站会用新的奖池重新问一次）。
  * @param {import("./judge").Params} params
  * @param {import("./judge").Pick<import("./judge").Submission["hongbao"], "title" | "total" | "count" | "minEach" | "unit" | "step" | "points">} hongbao
  * @returns {import("./judge").Explanation}
@@ -481,7 +482,7 @@ export function check(params, hongbao) {
 export function explain(params, hongbao) {
   const total = hongbao.total;
   const fmt = moneyText(hongbao);
-  const b = baseOf(params, total);
+  const b = baseOf(params);
   const ev = b.map((x, i) => Math.round(x * EV[i]));
   const enough = Math.floor(total / Math.max(...ev));
   const hints = {};
@@ -491,10 +492,10 @@ export function explain(params, hongbao) {
     hints.b3 = `平均每人约 ${fmt(ev[1])}（按最优停手）`;
     hints.b4 = `平均每人约 ${fmt(ev[2])}（按最优停手）`;
   } else {
-    hints.people = `每颗约 ${fmt(b[0])} / ${fmt(b[1])} / ${fmt(b[2])}`;
-    const want = Number(params.people) || 0;
-    if (want > 0 && enough < want * 0.8)
-      warnings.people = `奖池不够：每颗只能给到 ${fmt(b[0])} 起，实际大约够 ${enough} 人`;
+    const per = Math.max(1, Number(params.per) || 100);
+    hints.per = `奖池 ${fmt(total)} ÷ 每人 ${fmt(per)} ≈ 够 ${enough} 人`;
+    if (per < EV[0] / 2)
+      warnings.per = `预算太低：每颗最少 ${fmt(1)} 起，实际大约够 ${enough} 人`;
   }
   return {
     hints,
