@@ -1,0 +1,25 @@
+{
+  "$schema": "./simulate.schema.json",
+  "hongbao": { "title": "糖果毒药", "total": 10000 },
+  "submissions": [
+    { "who": "小明", "input": "start 2" },
+    { "who": "小明", "input": "eat 1" },
+    { "who": "小明", "input": "eat 2 3" },
+    { "who": "小红", "input": "start 4" },
+    { "who": "小红", "input": "eat 5" },
+    { "who": "小红", "input": "eat 1 2 3 4" },
+    { "who": "小红", "input": "cash" },
+    { "who": "小刚", "input": "start 3" },
+    { "who": "小刚", "input": "eat 1 2 3 4 5" },
+    { "who": "小刚", "input": "eat 6 7 8 9 10" },
+    { "who": "小刚", "input": "eat 11" },
+    { "who": "小刚", "input": "eat 12 13" },
+    { "who": "小刚", "input": "cash" },
+    { "who": "小美", "input": "start 2" },
+    { "who": "小美", "input": "eat 10" },
+    { "who": "小美", "input": "eat 8 9" },
+    { "who": "小胖", "input": "start 4" },
+    { "who": "小胖", "input": "eat 20" },
+    { "who": "小胖", "input": "eat 1 2" }
+  ]
+}
