@@ -364,11 +364,12 @@ export function judge(submission, tools) {
     const eatenTotal = { ...state, eaten: state.eaten + safeCount };
 
     if (hit !== null) {
-      // 吃到毒药：待结算全部清零，结算 0。这一批前面吃到的安全糖也一起清零，
-      // 所以净变化就是 -player.pending。
-      const lost = player.pending;
+      // 吃到毒药：待结算全部清零，结算 0。这一批前面吃到的安全糖（add）也一起清零，
+      // 清零的总数是 player.pending + add；这一批的 add 不发了，净变化只是把原来的
+      // 待结算扣到 0（add: -player.pending）。
+      const lost = player.pending + add;
       return {
-        add: -lost,
+        add: -player.pending,
         settle: true,
         message:
           lost > 0

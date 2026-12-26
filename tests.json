@@ -358,11 +358,11 @@
         }
       },
       "expect": {
-        "message": "吃到毒药了！0.08 LDC 清零了",
+        "message": "吃到毒药了！0.16 LDC 清零了",
         "add": -8,
         "pending": 0,
         "settled": 0,
-        "announce": "吃到毒药，0.08 LDC 清零了",
+        "announce": "吃到毒药，0.16 LDC 清零了",
         "playerIncludes": {
           "state": {
             "d": 2,
@@ -385,7 +385,7 @@
             "safe": 2
           },
           "view": {
-            "summary": "吃到毒药了，0.08 LDC 清零",
+            "summary": "吃到毒药了，0.16 LDC 清零",
             "data": {
               "v": 1,
               "phase": "over",
@@ -419,7 +419,7 @@
               ],
               "over": {
                 "reason": "poison",
-                "amount": 8,
+                "amount": 16,
                 "poison": [
                   2,
                   40
@@ -2050,11 +2050,11 @@
           "who": "小明",
           "input": "eat 2 3",
           "expect": {
-            "message": "吃到毒药了！0.08 LDC 清零了",
+            "message": "吃到毒药了！0.16 LDC 清零了",
             "add": -8,
             "pending": 0,
             "settled": 0,
-            "announce": "吃到毒药，0.08 LDC 清零了",
+            "announce": "吃到毒药，0.16 LDC 清零了",
             "playerIncludes": {
               "view": {
                 "data": {
@@ -2090,7 +2090,7 @@
                   ],
                   "over": {
                     "reason": "poison",
-                    "amount": 8,
+                    "amount": 16,
                     "poison": [
                       3,
                       14
